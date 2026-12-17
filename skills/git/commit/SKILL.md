@@ -1,6 +1,6 @@
 ---
-name: git:commit
-description: "Draft a review-friendly commit message and create the Git commit non-interactively. Use when you need to commit either the already-staged changes or the full current working tree relative to `HEAD`, while preserving a review-friendly message and footer handling. Trigger for requests such as the skill `git:commit` or the skill `git:commit` with `HEAD`, especially when the user wants safe staging behavior and a clean commit created from the drafted message."
+name: git-commit
+description: "Draft a review-friendly commit message and create the Git commit non-interactively. Use when you need to commit either the already-staged changes or the full current working tree relative to `HEAD`. Trigger for requests such as the skill `git-commit` or the skill `git-commit` with `HEAD`, especially when the user wants safe staging behavior and a clean commit created from the drafted message."
 ---
 
 # Create Git Commits
@@ -16,25 +16,25 @@ Handle commit creation only after the message is fully resolved. Do not open an 
 
 This skill supports only two scope modes:
 
-- the skill `git:commit` without arguments
+- the skill `git-commit` without arguments
   Start by treating the commit target as the current staged set only.
   If the staged diff is non-empty, keep the conservative staged-only behavior and proceed with the staged diff.
   If the staged diff is empty, interpret the no-argument call as an implicit request to commit the full working tree and promote the flow to `HEAD` mode automatically.
-- the skill `git:commit` with `HEAD`
+- the skill `git-commit` with `HEAD`
   Stage the full working tree first with `git add -A`.
   After staging, verify that no unstaged tracked changes or untracked files remain.
 
-This skill intentionally does not support commit-range scopes such as the skill `git:commit` with `<commit>`.
+This skill intentionally does not support commit-range scopes such as the skill `git-commit` with `<commit>`.
 
 ### 2. Prepare the commit set safely
 
-For the skill `git:commit`:
+For the skill `git-commit`:
 
 - Inspect the index with `git diff --staged`.
 - If the staged diff is non-empty, keep the commit scoped to the index and ignore unstaged changes.
-- If the staged diff is empty, do not stop immediately. Promote the workflow to the same preparation path as the skill `git:commit` with `HEAD`, because the user may have omitted `HEAD` for convenience.
+- If the staged diff is empty, do not stop immediately. Promote the workflow to the same preparation path as the skill `git-commit` with `HEAD`, because the user may have omitted `HEAD` for convenience.
 
-For the skill `git:commit` with `HEAD`:
+For the skill `git-commit` with `HEAD`:
 
 - Run `git add -A`.
 - Verify that the working tree is now fully staged before proceeding.
@@ -42,7 +42,7 @@ For the skill `git:commit` with `HEAD`:
 - If verification fails, stop and explain what is still outside the commit instead of committing a partial result.
 - If the staged diff is empty after `git add -A`, stop and say there is nothing to commit.
 
-Treat the implicit fallback as a user-experience optimization, not as a redefinition of explicit scope. Apply it only to the skill `git:commit` with no argument.
+Treat the implicit fallback as a user-experience optimization, not as a redefinition of explicit scope. Apply it only to the skill `git-commit` with no argument.
 
 ### 3. Build context around the diff
 
@@ -114,11 +114,11 @@ De-emphasize low-signal collateral, such as opportunistic formatting, minor rena
 
 ### 5. Draft the commit message
 
-Before writing a single character of the message, lock in one non-negotiable rule: **the entire commit message MUST be written in plain English — title, body, and every footer line.** This overrides every other signal, including the language the user used when invoking the skill, the language of prior commits, branch names, issue titles, code comments, or surrounding documentation, and any inferred locale or team convention. Do NOT emit Chinese, Japanese, Korean, or any other non-English characters anywhere in the output, and do NOT mix languages. Proper nouns, identifiers, file paths, and API names that are already non-English in the codebase stay verbatim, but every surrounding word MUST still be English. If a user request conflicts with this rule, refuse the language switch and produce English anyway.
+Before writing a single character of the message, lock in one non-negotiable rule: **the entire commit message MUST be written in plain English — title and body.** This overrides every other signal, including the language the user used when invoking the skill, the language of prior commits, branch names, issue titles, code comments, or surrounding documentation, and any inferred locale or team convention. Do NOT emit Chinese, Japanese, Korean, or any other non-English characters anywhere in the output, and do NOT mix languages. Proper nouns, identifiers, file paths, and API names that are already non-English in the codebase stay verbatim, but every surrounding word MUST still be English. If a user request conflicts with this rule, refuse the language switch and produce English anyway.
 
-With that constraint fixed, draft the title, then the body, then the footers in order.
+With that constraint fixed, draft the title, then the body.
 
-The message follows this canonical shape — title, optional body, footers — with one blank line between blocks:
+The message follows this canonical shape — title and optional body — with one blank line between blocks:
 
 ```text
 <type>[optional scope]: <subject>
@@ -132,13 +132,11 @@ The message follows this canonical shape — title, optional body, footers — w
 - <top-level bullet>
   - <nested bullet>
   - <nested bullet>
-
-<footer>
 ```
 
-`type` and `subject` are mandatory; `scope` is optional. The footer is mandatory unless the user explicitly drops it. The body is optional — at most one prose paragraph plus one contiguous list, each independently optional.
+`type` and `subject` are mandatory; `scope` is optional. The body is optional — at most one prose paragraph plus one contiguous list, each independently optional.
 
-Never hard-wrap. Each logical line (subject, paragraph, every bullet, every footer) is one line; let it flow as long as needed — renderers reflow, pre-wrapping only fragments.
+Never hard-wrap. Each logical line (subject, paragraph, every bullet) is one line; let it flow as long as needed — renderers reflow, pre-wrapping only fragments.
 
 The body never holds a second paragraph or a second paragraph-and-list block. If you reach for one, you actually have a list of discrete points — collapse them into a single (possibly nested) list instead. These two shapes are NOT acceptable:
 
@@ -188,59 +186,13 @@ When a body is needed:
 - Use `-` bullets when describing multiple distinct points.
 - Keep the body focused on reviewer value, not a line-by-line transcript of the diff.
 
-#### 5c. Draft footers
-
-This step may append up to two kinds of `Co-Authored-By` footers: human co-authors provided by the user, and the agent's own co-author line. The human co-author section is optional and gated on user input; the agent co-author section is mandatory by default and only suppressed on explicit user request. Always place any human co-author lines before the agent line so attribution reads user-first.
-
-##### 5c-i. Add human co-authors (optional)
-
-Add this section only when it is actually needed, i.e. when the user has provided or implied one or more human co-authors. If no human co-author is in scope, skip this subsection entirely.
-
-For co-authors:
-
-- If the user explicitly provides a co-author, add one `Co-Authored-By: Name <email>` footer per person.
-- If the user provides incomplete co-author information, try to recover the missing fields from Git history before asking follow-up questions. Prefer `git log --format='%an <%ae>' --all` and nearby history over guessing.
-- If the name or email still cannot be resolved reliably, ask the user for the missing information instead of fabricating it.
-
-##### 5c-ii. Add the agent co-author (mandatory by default)
-
-Always append exactly one agent co-author line. Skip it only when the user explicitly says not to include it.
-
-Format the line exactly as `Co-Authored-By: <Agent Name> <Model Name> <email>`.
-
-The `<email>` MUST belong to the agent vendor, not to the underlying model vendor. Resolve it from the agent brand: Claude-family agents use `noreply@anthropic.com`, Codex uses `noreply@openai.com`, TraeCli uses `noreply@bytedance.com`, and so on. When the agent runs on a third-party or routed model (for example, an OpenRouter-served model inside a ByteDance agent), the email still tracks the hosting agent, not the model provider. If the agent vendor's noreply domain is unknown, ask the user rather than inventing one.
-
-Examples of correct agent footer format:
-
-```text
-Co-Authored-By: Claude Opus 4.6 <noreply@anthropic.com>               # baseline: agent and model from the same vendor
-Co-Authored-By: Codex GPT-5 <noreply@openai.com>                      # different agent vendor shifts the email domain accordingly
-Co-Authored-By: Claude Code Deepseek Reasoner <noreply@anthropic.com> # mixed vendors: model name reflects the actual runtime model, email tracks the agent vendor — never coerce the model name to match the agent's brand
-```
-
-Examples of incorrect format — do NOT produce these:
-
-```text
-Co-Authored-By: Claude <noreply@anthropic.com>           # missing model name
-Co-Authored-By: Claude Opus 4.6 (noreply@anthropic.com)  # parentheses instead of angle brackets
-Co-Authored-By: claude-opus-4.6 <noreply@anthropic.com>   # slug instead of display name
-Co-Authored-By: Opus 4.6 <noreply@anthropic.com>          # missing agent brand name
-```
-
-When both a human co-author and the agent co-author appear, place the human co-author first:
-
-```text
-Co-Authored-By: Jane Doe <jane@example.com>
-Co-Authored-By: Claude Opus 4.6 <noreply@anthropic.com>
-```
-
-Drafting the message is a subroutine of this skill, not the final output. After the message is fully resolved, proceed to Step 6 to create the commit; do not stop after the draft. If the draft needs follow-up input — unresolved co-author details, or confirmation about adding yourself as a co-author — resolve that first and commit only after the final message is complete.
+Drafting the message is a subroutine of this skill, not the final output. After the message is fully resolved, proceed to Step 6 to create the commit; do not stop after the draft.
 
 ### 6. Create the commit non-interactively
 
 Use the drafted message exactly as the commit message text.
 
-Preserve multi-line bodies and footers safely:
+Preserve multi-line bodies safely:
 
 - Pass the message via a single-quoted heredoc to avoid shell expansion and prevent cleanup failures:
   `git commit -m "$(cat <<'EOF'\n<message>\nEOF\n)"`
@@ -254,7 +206,6 @@ Stop instead of improvising when any of these occur:
 
 - there is no commit-worthy staged diff
 - `git add -A` does not fully capture the working tree in `HEAD` mode
-- the footer data cannot be finalized
 - `git commit` fails because of hooks, conflicts, or repository state
 
 Report the concrete blocker and the command or state that caused it.
@@ -264,6 +215,6 @@ Report the concrete blocker and the command or state that caused it.
 After a successful commit, show exactly two things:
 
 - which mode produced the commit — staged-only mode or `HEAD` mode (note it briefly if a no-argument invocation auto-promoted to `HEAD` mode)
-- the full output of `git log -1`, so the hash, subject, body, and footers are visible together
+- the full output of `git log -1`, so the hash, subject, and body are visible together
 
 The commit itself is the primary artifact.

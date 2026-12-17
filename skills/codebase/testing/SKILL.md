@@ -1,5 +1,5 @@
 ---
-name: codebase:testing
+name: codebase-testing
 description: Do not invoke this skill proactively.
 ---
 
